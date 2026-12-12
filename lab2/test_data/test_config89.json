@@ -1,0 +1,8 @@
+{
+  "blocksize": 8,
+  "cipher": "3DES",
+  "key": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3",
+  "mode": "CTR",
+  "padding": "DES",
+  "iv": "MDEyMzQ1Njc="
+}

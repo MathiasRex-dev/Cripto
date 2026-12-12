@@ -1,0 +1,7 @@
+{
+  "blocksize": 8,
+  "cipher": "DES",
+  "key": "MDEyMzQ1Njc=",
+  "mode": "ECB",
+  "padding": "DES"
+}

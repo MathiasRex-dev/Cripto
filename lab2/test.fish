@@ -2,10 +2,10 @@
 
 set all_ok true
 
-for i in (seq 1 8)
-    set cfg "test_config$i.json"
-    set in_file "test_in$i"
-    set exp_file "exp$i"
+for i in (seq 1 90)
+    set cfg "test_data/test_config$i.json"
+    set in_file "test_data/test_in$i"
+    set exp_file "test_data/exp$i"
     set out_file (mktemp)
 
     if not ./cipher_cli encrypt "$cfg" "$in_file" "$out_file"

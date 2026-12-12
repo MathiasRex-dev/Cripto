@@ -1,0 +1,7 @@
+{
+  "blocksize": 16,
+  "cipher": "AES-192",
+  "key": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3",
+  "mode": "ECB",
+  "padding": "DES"
+}

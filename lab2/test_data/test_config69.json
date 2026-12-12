@@ -1,0 +1,8 @@
+{
+  "blocksize": 8,
+  "cipher": "DES",
+  "key": "MDEyMzQ1Njc=",
+  "mode": "CFB",
+  "padding": "SF",
+  "iv": "MDEyMzQ1Njc="
+}
