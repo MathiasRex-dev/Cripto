@@ -1,2 +1,18 @@
 build/
 *.gz
+# C++ / CMake / CTest generated symlinks & test logs
+compile_commands.json
+Testing/
+
+# Crypto test payloads, keys, and compressed archives
+*.gz
+*.bin
+*.enc
+*.dec
+*.key
+*.pem
+
+# Editor swap / local project files
+*.swp
+*.swo
+.nvim.lua
