@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_compile_options(-Wall -Wextra -pedantic-errors)
-add_compile_definitions(CPPHTTPLIB_OPENSSL_SUPPORT)
+add_compile_definitions(CPPHTTPLIB_OPENSSL_SUPPORT WITH_OPENSSL)
 
 find_package(Threads REQUIRED)
 find_package(OpenSSL REQUIRED)
@@ -40,3 +40,7 @@ target_link_libraries(proxy PRIVATE lab3_common)
 
 add_executable(lab3_test test.cpp)
 target_link_libraries(lab3_test PRIVATE lab3_common GTest::gtest_main)
+
+enable_testing()
+include(GoogleTest)
+gtest_discover_tests(lab3_test)
