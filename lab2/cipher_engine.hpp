@@ -145,33 +145,44 @@ public:
         return padded;
     }
 
-    std::vector<uint8_t> remove_padding(const std::vector<uint8_t>& data) const {
-        if (data.empty()) return {};
-        size_t bs = cipher->block_size();
+    std::vector<std::uint8_t> remove_padding(const std::vector<std::uint8_t>& data) const {
+      std::size_t bs = cipher->block_size();
 
-        if (padding == Padding::ZERO) {
-            size_t end = data.size();
-            while (end > 0 && data[end - 1] == 0x00) {
-                --end;
-            }
-            return std::vector<uint8_t>(data.begin(), data.begin() + end);
-        } else if (padding == Padding::DES) {
-            ssize_t idx = static_cast<ssize_t>(data.size()) - 1;
-            while (idx >= 0 && data[idx] == 0x00) {
-                --idx;
-            }
-            if (idx >= 0 && data[idx] == 0x80) {
-                return std::vector<uint8_t>(data.begin(), data.begin() + idx);
-            }
-            return data;
-        } else if (padding == Padding::SF) {
-            uint8_t pad_val = data.back();
-            if (pad_val > 0 && pad_val <= bs && data.size() >= pad_val) {
-                return std::vector<uint8_t>(data.begin(), data.end() - pad_val);
-            }
-            return data;
+      if (padding == Padding::ZERO) {
+        if (data.empty()) return {};
+        std::size_t end = data.size();
+        while (end > 0 && data[end - 1] == 0x00) {
+          --end;
+        }
+        return std::vector<std::uint8_t>(data.begin(), data.begin() + static_cast<std::ptrdiff_t>(end));
+      } else if (padding == Padding::DES) {
+        if (data.empty()) return {};
+        std::size_t idx = data.size();
+        while (idx > 0 && data[idx - 1] == 0x00) {
+          --idx;
+        }
+        if (idx > 0 && data[idx - 1] == 0x80) {
+          return std::vector<std::uint8_t>(data.begin(), data.begin() + static_cast<std::ptrdiff_t>(idx - 1));
         }
         return data;
+      } else if (padding == Padding::SF) {
+        if (data.empty() || data.size() % bs != 0) {
+          throw std::invalid_argument("Invalid SF padding");
+        }
+        std::uint8_t pad_val = data.back();
+        if (pad_val == 0 || pad_val > bs || pad_val > data.size()) {
+          throw std::invalid_argument("Invalid SF padding");
+        }
+        std::uint8_t bad = 0;
+        for (std::size_t i = data.size() - pad_val; i < data.size(); ++i) {
+          bad = static_cast<std::uint8_t>(bad | (data[i] ^ pad_val));
+        }
+        if (bad != 0) {
+          throw std::invalid_argument("Invalid SF padding");
+        }
+        return std::vector<std::uint8_t>(data.begin(), data.end() - static_cast<std::ptrdiff_t>(pad_val));
+      }
+      return data;
     }
 
     std::vector<uint8_t> encrypt(const std::vector<uint8_t>& input) const {
