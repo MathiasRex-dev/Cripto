@@ -180,7 +180,7 @@ RsaKeyPair generate_rsa_keypair() {
   } while (gcd_rsa(e, p - 1) != 1);
   do {
     q = generate_prime_1024();
-  } while(abs(p - q) <= epsilon || gcd_rsa(e, q - 1) != 1);
+  } while (((p > q) ? (p - q) : (q - p)) <= epsilon || gcd_rsa(e, q - 1) != 1);
 
   BigInt n = p * q; 
   BigInt phi_n = (p - 1) * (q - 1);
@@ -285,20 +285,22 @@ std::vector<uint8_t> rsa_oaep_decrypt(const RsaPrivateKey& priv, const std::vect
     bad = bad | (DB[i] ^ lHash[i]);
   }
   uint8_t seen_sep = 0;
-  uint8_t sep_idx = 0;
-  for (size_t i = 32; i < 223; i++) {
+  size_t sep_idx = 0;
+  for (size_t i = 32; i < 223; ++i) {
     uint8_t b = DB[i];
-    bool is_zero = (b == 0x00);
-    bool is_one = (b == 0x01);
-
-    if (seen_sep == 0) {
-      if (is_one) {
-        seen_sep = 1;
-        sep_idx = i;
-      } else if (!is_zero) bad |= 1;
-    }
+    uint8_t is_zero = static_cast<uint8_t>(((b | static_cast<uint8_t>(0u - b)) >> 7) ^ 1u);
+    uint8_t bx = static_cast<uint8_t>(b ^ 0x01u);
+    uint8_t is_one = static_cast<uint8_t>(((bx | static_cast<uint8_t>(0u - bx)) >> 7) ^ 1u);
+    uint8_t not_seen = static_cast<uint8_t>(seen_sep ^ 1u);
+    uint8_t found_here = static_cast<uint8_t>(not_seen & is_one);
+    uint8_t invalid_here = static_cast<uint8_t>(
+        not_seen & static_cast<uint8_t>(is_zero ^ 1u) & static_cast<uint8_t>(is_one ^ 1u));
+    size_t mask = static_cast<size_t>(0) - static_cast<size_t>(found_here);
+    sep_idx = (sep_idx & ~mask) | (i & mask);
+    seen_sep |= found_here;
+    bad |= invalid_here;
   }
-  if (seen_sep == 0) bad |= 1;
+  bad |= static_cast<uint8_t>(seen_sep ^ 1u);
   if (bad != 0) throw std::runtime_error("Decrypt error");
 
   return std::vector<uint8_t>(DB.begin() + sep_idx + 1, DB.end());

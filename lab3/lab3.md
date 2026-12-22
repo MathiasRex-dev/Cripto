@@ -333,7 +333,8 @@ Az eredeti specifikációban nem részletezett peremfeltételek és belső konve
 * **`X-Control-Token`:** hiányzó vagy hibás token esetén minden `/control/*` és `/log` végpont `401 {"error": "unauthorized"}` választ ad.
 
 ### 9.2 Validáció és hibakezelés
-* **`KeyServer` (`POST /register`):** ellenőrizni kell a `client_id` regexet (`^[a-z]{2}(i|a|k)m[0-9]{4}-[0-9]+$`), a `http://` vagy `https://` kezdetű URL-t, a `pubkey.n` érvényes base64 kódolását és a `pubkey.e == "AQAB"` értéket; hiányzó vagy hibás típusú mezőre `400` jár.
+* **`KeyServer` (`POST /register`):** ellenőrizni kell a `client_id` regexet (`^[a-z]{2}(i|a|k)m[0-9]{4}-[0-9]+$`), a `http://` vagy `https://` kezdetű URL-t, a `pubkey.e == "AQAB"` értéket, valamint azt, hogy a `pubkey.n` érvényes, kanonikus RFC 4648 base64 (sortörés és szóköz nélkül, `=` kitöltéssel, nulla felesleges záró bitekkel), amely pontosan **256 bájtra** dekódolódik és a legfelső bitje `1` (`n[0] & 0x80 != 0`, tehát vezető `0x00` nélküli RSA-2048 modulus); hiányzó vagy hibás mezőre `400` jár.
+* **URL-normalizálás:** minden kimenő HTTP-hívás előtt a kliens és a proxy távolítsa el a partner/KeyServer URL végéről az esetleges záró `/`-t, hogy ne keletkezzen `//inbox` vagy `//lookup/...` útvonal.
 * **Kliens (`POST /control/configure`):** ha az `algorithms` mező meg van adva, tartalmaznia kell a kötelező `{"cipher": "AES-128", "blocksize": 16, "mode": "CBC", "padding": "SF"}` elemet; ha elhagyják, a kliens megtartja a korábbi listát.
 * **Kliens (`POST /control/start`):** megadott `transfer` esetén az `amount` pontosan 9 számjegy (`^[0-9]{9}$`), a `token` pontosan 16 hexadecimális karakter (`^[0-9a-fA-F]{16}$`); eltéréskor `400` jár.
 * **Kliens (`POST /inbox`):** hibás base64, JSON, OAEP-visszafejtés, szimmetrikus padding vagy nem érvényes UTF-8 `msg` esetén a kliens naplózza a hibát és összeomlás nélkül lezárja az érintett sessiont.
@@ -349,11 +350,17 @@ Az eredeti specifikációban nem részletezett peremfeltételek és belső konve
 * A napló tárolása szálbiztos (mutexszel védett) a párhuzamos `/inbox` háttérszálak és a `GET /log` kérések miatt.
 * A `key_A`, `key_B` és a közös kulcs (`K`) hexadecimális alakban szerepel a naplóban; az RSA privát kulcskomponenseket (`d`, `p`, `q`, `dp`, `dq`, `q_inv`) nem kell és nem szabad naplózni.
 
-### 9.5 Saját RSA (7.5), tesztelés és build
+### 9.5 Saját RSA (7.5), `lab2` integráció, tesztelés és build
 * **`|p - q|` küszöbérték:** $|p - q| > 2^{512}$ (Fermat-faktorizáció ellen; szigorúbb FIPS-ajánláshoz igazodva választható $2^{924}$ is). A generáló ciklus akkor ismétel, ha a különbség $\le \varepsilon$ (előjel-biztos különbséggel vagy `boost::multiprecision::abs`-szal számítva).
 * **OAEP-visszafejtés:** minden hibás bemenetre és ellenőrzési hibára egyetlen általános hibaüzenetet dob (padding-oracle ellen), a `32..222` bájttartomány elválasztó-keresése pedig bitmaszkos, korai kilépés nélküli logikával történik.
 * **OpenSSL kereszt-teszt:** unit teszt igazolja a kétirányú kompatibilitást OpenSSL 3-mal (`OSSL_PARAM_BLD` + `EVP_PKEY_fromdata`, `RSA_PKCS1_OAEP_PADDING`, SHA-256 hash és MGF1-SHA-256): saját titkosítás $\rightarrow$ OpenSSL visszafejtés, és fordítva.
-* **Build, CI és deploy:** C++23-kompatibilis fordító szükséges (pl. `std::vector::append_range` támogatással), valamint a `../lab2` könyvtár elérhetőségét biztosítani kell a fordítási és telepítési környezetben is (másolás nélküli import/linkelés).
+* **`lab2` integráció:** a `../lab2/cipher_engine.hpp` header-only módon, másolás nélkül kerül bekötésre a `WITH_OPENSSL` fordítási definícióval. A `lab2` `Base64::decode` osztálya (`config_parser.hpp`) nem használható, mert nem szigorú; a `lab3/common.*` saját, RFC 4648-kompatibilis base64 kódolót/dekódolót használ. Az `SF` visszafejtési padding (`CipherModule::remove_padding`) szigorú: üres vagy nem blokkméret-többszörös bemenetre, érvénytelen `pad_val` értékre és bármelyik eltérő kitöltő bájtra kivételt dob.
+* **Build, CI és deploy:** C++23-kompatibilis fordító szükséges (pl. `std::vector::append_range` támogatással), a `lab3/CMakeLists.txt`-ben engedélyezett `WITH_OPENSSL` definícióval és `gtest_discover_tests(lab3_test)` bekötéssel; a `../lab2` könyvtár elérhetőségét a CI-ben és a deployban is biztosítani kell.
 
 ### 9.6 Opcionális webes felület (7.6)
 * Megvalósítás esetén a `GET /` végponton érhető el, és ugyanazt a `CONTROL_TOKEN` alapú védelmet használja; a `/control/*` végpontokat továbbra is változatlanul elérhetően kell hagyni.
+
+### 9.7 Egyéb peremesetek és health-check
+* **`GET /health` (mindhárom szereplő):** token nélküli végpont, `200 {"status": "ok"}` választ ad a hosztoló platform health-checkjéhez és a szolgáltatások labor előtti felébresztéséhez.
+* **Ismeretlen/lezárt session és hibás címzett (`POST /inbox`):** ha a `to` nem a kliens saját `client_id`-ja, vagy ismeretlen/már lezárt `session_id`-re érkezik üzenet (`halfsecret`, `msg`), a háttérfeldolgozás a `202`-es nyugtázás után csak naplózza az eseményt, válaszboríték küldése nélkül.
+* **Újrakonfigurálás aktív session közben (`POST /control/configure`):** nem ad `409`-et; minden már futó session megtartja az induláskori kulcspárját és állapotát, az új konfiguráció csak az újonnan indított sessionökre érvényesül.
